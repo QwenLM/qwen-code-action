@@ -54,7 +54,7 @@ jobs:
           persist-credentials: false
 
       - name: 'Run Qwen Code pull request review'
-        uses: 'QwenLM/qwen-code-action@cee59639ed12c11670237625cf06d81fc0e1e925'
+        uses: 'QwenLM/qwen-code-action@4141e5cb1cfa2a41a05d908f0f702f6d836eda68'
         id: 'qwen_pr_review'
         env:
           GITHUB_TOKEN: ''
