@@ -47,7 +47,7 @@ Never hardcode secrets (e.g., API keys, tokens) in your workflows. Use [GitHub S
 Pin the Qwen Code action to a full commit SHA. When upgrading, review the new revision and update the SHA in each workflow that calls the action.
 
 ```yaml
-uses: QwenLM/qwen-code-action@8727ac677c68be464f9c5b4fc72c9e5fedbf009f
+uses: QwenLM/qwen-code-action@cee59639ed12c11670237625cf06d81fc0e1e925
 ```
 
 ### Untrusted Input and Tool Approval
