@@ -20,6 +20,8 @@ defaults:
 
 jobs:
   create-pr:
+    # This privileged workflow gives the CLI write access to implement a fix.
+    if: contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.issue.author_association)
     timeout-minutes: 30
     runs-on: 'ubuntu-latest'
     permissions:
@@ -47,10 +49,9 @@ jobs:
           persist-credentials: false
 
       - name: 'Run Qwen PR Create'
-        uses: 'QwenLM/qwen-code-action@v1'
+        uses: 'QwenLM/qwen-code-action@4141e5cb1cfa2a41a05d908f0f702f6d836eda68'
         id: 'qwen_pr_create'
         env:
-          GITHUB_TOKEN: '${{ steps.mint_identity_token.outputs.token || secrets.GITHUB_TOKEN }}'
           REPOSITORY: '${{ github.repository }}'
           ISSUE_NUMBER: '${{ github.event.issue.number }}'
           ISSUE_TITLE: '${{ github.event.issue.title }}'
@@ -59,6 +60,8 @@ jobs:
           EVENT_NAME: '${{ github.event_name }}'
           TRIGGERING_ACTOR: '${{ github.triggering_actor }}'
         with:
+          workflow_name: 'qwen-issue-fixer'
+          issue_fixer_token: '${{ steps.mint_identity_token.outputs.token || secrets.GITHUB_TOKEN }}'
           openai_api_key: '${{ secrets.QWEN_API_KEY }}'
           openai_base_url: '${{ vars.QWEN_BASE_URL }}'
           openai_model: '${{ vars.QWEN_MODEL }}'

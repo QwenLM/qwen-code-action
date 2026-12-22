@@ -44,10 +44,10 @@ Never hardcode secrets (e.g., API keys, tokens) in your workflows. Use [GitHub S
 
 ### Pin Action Versions
 
-To ensure the stability and security of your workflows, pin the Qwen Code action to a specific version.
+Pin the Qwen Code action to a full commit SHA. When upgrading, review the new revision and update the SHA in each workflow that calls the action.
 
 ```yaml
-uses: QwenLM/qwen-code-action@v0
+uses: QwenLM/qwen-code-action@4141e5cb1cfa2a41a05d908f0f702f6d836eda68
 ```
 
 ### Untrusted Input and Tool Approval

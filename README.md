@@ -177,6 +177,12 @@ go to the [Qwen Code Assistant workflow documentation](./examples/workflows/qwen
 
 - <a name="__input_extra_args"></a><a href="#user-content-__input_extra_args"><code>extra_args</code></a>: _(Optional)_ Additional CLI arguments appended to the qwen invocation. `${VAR}` references are expanded from the step environment and the result is word-split into flags. Caller-controlled only — never derive this from untrusted event content. Use for flags such as `--mcp-config`, whose servers are caller-supplied and bypass the workspace MCP approval gate.
 
+- <a name="__input_untrusted_input"></a><a href="#user-content-__input_untrusted_input"><code>untrusted_input</code></a>: _(Optional, default: `false`)_ Run review or invoke in Docker with a private network. Requires `approval_mode: default` and a GitHub token for the MCP sidecar.
+
+- <a name="__input_github_token"></a><a href="#user-content-__input_github_token"><code>github_token</code></a>: _(Optional)_ GitHub token for the isolated MCP sidecar. The agent container never receives it.
+
+- <a name="__input_issue_fixer_token"></a><a href="#user-content-__input_issue_fixer_token"><code>issue_fixer_token</code></a>: _(Optional)_ Grants the CLI GitHub write access in the trusted `qwen-issue-fixer` workflow. Only supply this token for trusted issues in non-isolated `yolo` mode.
+
 - <a name="__input_preserve_workspace_config"></a><a href="#user-content-__input_preserve_workspace_config"><code>preserve_workspace_config</code></a>: _(Optional, default: `false`)_ Preserve checked-out `.qwen` settings, custom commands, skills, and `.mcp.json` / `.env` files. Opt in only for trusted base-branch workspaces whose configuration you intend the agent to load. By default those files are cleared so the caller's `settings` input is the sole project configuration.
 
 - <a name="__input_use_pnpm"></a><a href="#user-content-__input_use_pnpm"><code>use_pnpm</code></a>: _(Optional, default: `false`)_ Whether or not to use pnpm instead of npm to install qwen-code-cli

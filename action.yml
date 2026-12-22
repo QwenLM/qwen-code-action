@@ -91,6 +91,10 @@ inputs:
     description: 'Token for the untrusted-input GitHub MCP sidecar. The agent never receives it.'
     required: false
     default: ''
+  issue_fixer_token:
+    description: 'GitHub write token for the CLI in the trusted qwen-issue-fixer workflow only. Never supply it for untrusted content.'
+    required: false
+    default: ''
   skip_install:
     description: 'Skip installing Qwen Code. Use when the CLI is already pre-installed on the runner (e.g. self-hosted ECS runners).'
     required: false
@@ -115,7 +119,14 @@ runs:
       id: 'validate_inputs'
       shell: 'bash'
       run: |-
-        set -exuo pipefail
+        set -euo pipefail
+
+        # Use the same decision for credential routing and CLI isolation.
+        case "${UNTRUSTED_INPUT}" in
+          [Tt][Rr][Uu][Ee]) echo 'isolated=true' >> "${GITHUB_OUTPUT}" ;;
+          [Ff][Aa][Ll][Ss][Ee]) echo 'isolated=false' >> "${GITHUB_OUTPUT}" ;;
+          *) echo '::error::untrusted_input must be true or false.'; exit 1 ;;
+        esac
 
         # Emit a clear warning in three places without failing the step
         warn() {
@@ -137,6 +148,7 @@ runs:
         fi
       env:
         INPUT_OPENAI_API_KEY_PRESENT: "${{ inputs.openai_api_key != '' }}"
+        UNTRUSTED_INPUT: '${{ inputs.untrusted_input }}'
 
     - name: 'Sanitize workflow name'
       id: 'sanitize_workflow_name'
@@ -210,6 +222,7 @@ runs:
       env:
         GITHUB_ACTION_PATH: '${{ github.action_path }}'
         APPROVAL_MODE: '${{ inputs.approval_mode }}'
+        PRESERVE_WORKSPACE_CONFIG: '${{ inputs.preserve_workspace_config }}'
 
     - name: 'Install pnpm'
       if: |-
@@ -452,7 +465,7 @@ runs:
           read -r -a EXTRA_ARGV <<< "${EXTRA_ARGS_EXPANDED}"
         fi
         if [[ "${UNTRUSTED_INPUT}" == "true" ]]; then
-          "${QWEN_ACTION_PATH}/scripts/isolated-run.sh"
+          "${GITHUB_ACTION_PATH}/scripts/isolated-run.sh" "${TEMP_STDOUT}" "${TEMP_STDERR}" || FAILED=true
         else
           qwen --approval-mode "${APPROVAL_MODE}" "${EXTRA_ARGV[@]}" --prompt "${PROMPT}" --channel=CI --output-format json 2> "${TEMP_STDERR}" 1> "${TEMP_STDOUT}" || FAILED=true
         fi
@@ -538,10 +551,14 @@ runs:
         DEBUG: '${{ fromJSON(inputs.qwen_debug || false) }}'
         APPROVAL_MODE: '${{ inputs.approval_mode }}'
         EXTRA_ARGS: '${{ inputs.extra_args }}'
-        UNTRUSTED_INPUT: '${{ inputs.untrusted_input }}'
-        REVIEW_ONLY: '${{ inputs.workflow_name == ''qwen-review'' && ''true'' || ''false'' }}'
-        GITHUB_TOKEN: '${{ inputs.untrusted_input == ''true'' && inputs.github_token || '''' }}'
-        ISSUE_NUMBER: '${{ inputs.untrusted_input == ''true'' && (github.event.issue.number || github.event.pull_request.number) || '''' }}'
+        UNTRUSTED_INPUT: '${{ steps.validate_inputs.outputs.isolated }}'
+        GITHUB_ACTION_PATH: '${{ github.action_path }}'
+        BASE_SHA: '${{ github.event.pull_request.base.sha || github.sha }}'
+        GITHUB_TOKEN: >-
+          ${{ inputs.workflow_name == 'qwen-issue-fixer' && steps.validate_inputs.outputs.isolated == 'false' &&
+              inputs.approval_mode == 'yolo' && inputs.issue_fixer_token || '' }}
+        ISOLATED_GITHUB_TOKEN: '${{ steps.validate_inputs.outputs.isolated == ''true'' && inputs.github_token || '''' }}'
+        ISOLATED_ISSUE_NUMBER: '${{ github.event.issue.number || github.event.pull_request.number }}'
         IS_PULL_REQUEST: '${{ !!github.event.pull_request }}'
         OPENAI_API_KEY: '${{ inputs.openai_api_key }}'
         OPENAI_BASE_URL: ${{ inputs.openai_base_url || 'https://dashscope.aliyuncs.com/compatible-mode/v1' }}

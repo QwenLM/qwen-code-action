@@ -3,12 +3,6 @@ name: '📋 Qwen Code Scheduled Issue Triage'
 on:
   schedule:
     - cron: '0 * * * *' # Runs every hour
-  pull_request:
-    branches:
-      - 'main'
-      - 'release/**/*'
-    paths:
-      - '.github/workflows/qwen-scheduled-triage.yml'
   push:
     branches:
       - 'main'
@@ -96,13 +90,14 @@ jobs:
                 body: issue.body || '',
               }));
             core.setOutput('issues_to_triage', JSON.stringify(issues));
+            core.setOutput('candidate_numbers', JSON.stringify(issues.map(issue => issue.number)));
             core.info(`Found ${issues.length} trusted-author issue(s) to triage.`);
 
       - name: 'Run Qwen Code Issue Analysis'
         id: 'qwen_issue_analysis'
         if: |-
           ${{ steps.find_issues.outputs.issues_to_triage != '[]' }}
-        uses: 'QwenLM/qwen-code-action@v1' # ratchet:exclude
+        uses: 'QwenLM/qwen-code-action@4141e5cb1cfa2a41a05d908f0f702f6d836eda68'
         env:
           GITHUB_TOKEN: '' # Do not pass any auth token here since this runs on untrusted inputs
           ISSUES_TO_TRIAGE: '${{ steps.find_issues.outputs.issues_to_triage }}'
@@ -151,6 +146,7 @@ jobs:
           ${{ steps.qwen_issue_analysis.outcome == 'success' }}
         env:
           QWEN_RESPONSE: '${{ steps.qwen_issue_analysis.outputs.summary }}'
+          CANDIDATE_NUMBERS: '${{ steps.find_issues.outputs.candidate_numbers }}'
         run: |-
           set -euo pipefail
           # The agent only proposes labels in its text response. Validate the
@@ -161,7 +157,11 @@ jobs:
             | tail -n 1 \
             | tr -d '\r')"
           if [[ -n "${TRIAGED}" ]] && ! printf '%s' "${TRIAGED}" \
-            | jq -e 'type == "array" and all(.[]; (.issue_number | type == "number") and (.labels_to_set | type == "array") and all(.labels_to_set[]; type == "string"))' >/dev/null; then
+            | jq -se --argjson candidates "${CANDIDATE_NUMBERS}" '
+                length == 1 and (.[0] | type == "array" and all(.[];
+                  (.issue_number as $n | ($n | type == "number") and ($candidates | index($n) != null)) and
+                  (.labels_to_set | type == "array") and all(.labels_to_set[]; type == "string")
+                ))' >/dev/null; then
             echo "::warning title=Triage output rejected::Agent output did not match the expected TRIAGED_ISSUES format."
             TRIAGED=""
           fi
@@ -179,7 +179,6 @@ jobs:
     permissions:
       contents: 'read'
       issues: 'write'
-      pull-requests: 'write'
     steps:
       - name: 'Mint identity token'
         id: 'mint_identity_token'
@@ -191,7 +190,6 @@ jobs:
           private-key: '${{ secrets.APP_PRIVATE_KEY }}'
           permission-contents: 'read'
           permission-issues: 'write'
-          permission-pull-requests: 'write'
 
       - name: 'Apply labels'
         env:

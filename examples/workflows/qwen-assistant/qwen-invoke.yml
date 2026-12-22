@@ -45,7 +45,7 @@ jobs:
 
       - name: 'Run Qwen Code'
         id: 'run_qwen'
-        uses: 'QwenLM/qwen-code-action@v1' # ratchet:exclude
+        uses: 'QwenLM/qwen-code-action@4141e5cb1cfa2a41a05d908f0f702f6d836eda68'
         env:
           GITHUB_TOKEN: ''
           TITLE: '${{ github.event.pull_request.title || github.event.issue.title }}'

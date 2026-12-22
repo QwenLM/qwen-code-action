@@ -1,0 +1,48 @@
+name: Isolated action smoke test
+
+on:
+  pull_request:
+    paths:
+      - 'action.yml'
+      - 'scripts/isolated-*'
+      - '.github/commands/**'
+      - '.github/tests/isolated-cli.cjs'
+      - '.github/workflows/isolated-action-smoke.yml'
+      - '.github/workflows/qwen-*.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    strategy:
+      matrix:
+        workflow: [qwen-review, qwen-invoke]
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
+        with:
+          persist-credentials: false
+      - name: Install a stand-in CLI
+        run: |
+          bin="$(mktemp -d)"
+          echo '{}' > "$bin/package.json"
+          install -m 755 .github/tests/isolated-cli.cjs "$bin/qwen"
+          echo "$bin" >> "$GITHUB_PATH"
+      - name: Run the composite action with synthetic credentials
+        id: isolated
+        uses: ./
+        with:
+          skip_install: 'true'
+          workflow_name: '${{ matrix.workflow }}'
+          prompt: '/${{ matrix.workflow }}'
+          approval_mode: default
+          untrusted_input: 'True'
+          openai_api_key: smoke-model-key
+          openai_base_url: https://model.invalid/v1
+          github_token: smoke-github-token
+      - name: Check the action output
+        env:
+          SUMMARY: '${{ steps.isolated.outputs.summary }}'
+        run: test "$SUMMARY" = "isolated smoke passed"
