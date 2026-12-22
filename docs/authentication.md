@@ -31,7 +31,7 @@ The Qwen Code Action uses OpenAI-compatible API authentication through Alibaba C
 ### Example
 
 ```yaml
-- uses: 'QwenLM/qwen-code-action@v1'
+- uses: 'QwenLM/qwen-code-action@8727ac677c68be464f9c5b4fc72c9e5fedbf009f'
   with:
     prompt: |-
       Explain this code
