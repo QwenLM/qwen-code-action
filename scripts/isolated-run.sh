@@ -5,7 +5,10 @@ set -euo pipefail
 case "${GH_WORKFLOW_NAME:-}" in qwen-review|qwen-invoke) ;; *) echo 'Only review and invoke support untrusted_input.' >&2; exit 1 ;; esac
 [ "${APPROVAL_MODE}" = default ] || { echo 'Isolated mode requires default approval.' >&2; exit 1; }
 [ -z "${EXTRA_ARGS:-}" ] || { echo 'Isolated mode owns its MCP configuration.' >&2; exit 1; }
-[ -n "${OPENAI_API_KEY:-}" ] && [ -n "${ISOLATED_GITHUB_TOKEN:-}" ] || { echo 'Both model and GitHub credentials are required.' >&2; exit 1; }
+if [[ -z "${OPENAI_API_KEY:-}" || -z "${ISOLATED_GITHUB_TOKEN:-}" ]]; then
+  echo 'Both model and GitHub credentials are required.' >&2
+  exit 1
+fi
 [[ "${ISOLATED_ISSUE_NUMBER:-}" =~ ^[0-9]+$ ]] || { echo 'Invalid issue or pull request number.' >&2; exit 1; }
 [[ "${BASE_SHA:-}" =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid base commit.' >&2; exit 1; }
 TEMP_STDOUT="${1:?Missing stdout path}"
