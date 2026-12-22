@@ -42,10 +42,7 @@ for workflow_file in "${WORKFLOWS_DIR}"/*.yml; do
   example_file="${example_dir}/${example_filename}"
   echo "Generating ${example_file}"
 
-  # Update lines that are different in the /examples/, such as the version of the action
-  sed \
-    -e "s|uses: 'QwenLM/qwen-code-action@main'|uses: 'QwenLM/qwen-code-action@v1'|g" \
-    "${workflow_file}" > "${example_file}"
+  cp "${workflow_file}" "${example_file}"
 done
 
 # Copy TOML command files to examples directories
