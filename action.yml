@@ -214,6 +214,7 @@ runs:
       env:
         GITHUB_ACTION_PATH: '${{ github.action_path }}'
         APPROVAL_MODE: '${{ inputs.approval_mode }}'
+        PRESERVE_WORKSPACE_CONFIG: '${{ inputs.preserve_workspace_config }}'
 
     - name: 'Install pnpm'
       if: |-
