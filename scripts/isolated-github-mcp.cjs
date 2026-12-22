@@ -41,7 +41,7 @@ function permitted(name) { return (review ? reviewTools : invokeTools).has(name)
 function validate(name, args) {
   if (!permitted(name) || !args || Array.isArray(args)) throw new Error('tool is not permitted');
   if (name === 'add_issue_comment') {
-    if (typeof args.body !== 'string' || !args.body || args.body.length > 60000 || Number(args.issue_number) !== number) {
+    if (typeof args.body !== 'string' || !args.body || args.body.length > 60000) {
       throw new Error('invalid issue comment');
     }
   }
@@ -49,9 +49,12 @@ function validate(name, args) {
     if (typeof args.body !== 'string' || args.body.length > 60000) throw new Error('invalid review body');
   }
   const safe = { ...args, owner, repo };
-  if (pullRequestTools.has(name) || name === 'get_issue' || name === 'get_issue_comments') {
-    if (Number(args.pullNumber ?? args.pull_number ?? args.issue_number) !== number) throw new Error('wrong issue or pull request');
+  if (pullRequestTools.has(name)) {
+    if (Number(args.pullNumber) !== number) throw new Error('wrong pull request');
     safe.pullNumber = number;
+  } else if (name === 'get_issue' || name === 'get_issue_comments' || name === 'add_issue_comment') {
+    if (Number(args.issue_number) !== number) throw new Error('wrong issue');
+    safe.issue_number = number;
   }
   if (searchTools.has(name)) {
     safe.query = `${String(args.query || '').replace(/(^|\s)-?repo:\S+/gi, ' ')} repo:${owner}/${repo}`.trim();
@@ -84,11 +87,7 @@ async function createGateway() {
   return server;
 }
 async function main() {
-  await tools();
   const permittedTools = (await tools()).filter((tool) => permitted(tool.name));
-  if (permittedTools.length !== (review ? reviewTools : invokeTools).size) {
-    throw new Error('GitHub MCP tool set does not match the required workflow contract');
-  }
   if (permittedTools.length !== (review ? reviewTools : invokeTools).size) {
     throw new Error('GitHub MCP tool set does not match the required workflow contract');
   }
@@ -107,6 +106,6 @@ async function main() {
     await server.connect(transport);
     res.on('close', () => Promise.all([transport.close(), server.close()]).catch(() => {}));
     await transport.handleRequest(req, res, body);
-  }).listen(8080, '0.0.0.0');
+  }).listen(8080, '0.0.0.0', () => console.log('GitHub MCP gateway ready'));
 }
 main().catch((error) => { console.error(error); process.exit(1); });
