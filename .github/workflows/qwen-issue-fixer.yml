@@ -20,6 +20,8 @@ defaults:
 
 jobs:
   create-pr:
+    # This privileged workflow gives the CLI write access to implement a fix.
+    if: contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.issue.author_association)
     timeout-minutes: 30
     runs-on: 'ubuntu-latest'
     permissions:

@@ -5,8 +5,11 @@ set -euo pipefail
 case "${GH_WORKFLOW_NAME:-}" in qwen-review|qwen-invoke) ;; *) echo 'Only review and invoke support untrusted_input.' >&2; exit 1 ;; esac
 [ "${APPROVAL_MODE}" = default ] || { echo 'Isolated mode requires default approval.' >&2; exit 1; }
 [ -z "${EXTRA_ARGS:-}" ] || { echo 'Isolated mode owns its MCP configuration.' >&2; exit 1; }
-[ -n "${OPENAI_API_KEY:-}" ] && [ -n "${GITHUB_TOKEN:-}" ] || { echo 'Both model and GitHub credentials are required.' >&2; exit 1; }
-[[ "${ISSUE_NUMBER:-}" =~ ^[0-9]+$ ]] || { echo 'Invalid issue or pull request number.' >&2; exit 1; }
+[ -n "${OPENAI_API_KEY:-}" ] && [ -n "${ISOLATED_GITHUB_TOKEN:-}" ] || { echo 'Both model and GitHub credentials are required.' >&2; exit 1; }
+[[ "${ISOLATED_ISSUE_NUMBER:-}" =~ ^[0-9]+$ ]] || { echo 'Invalid issue or pull request number.' >&2; exit 1; }
+[[ "${BASE_SHA:-}" =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid base commit.' >&2; exit 1; }
+TEMP_STDOUT="${1:?Missing stdout path}"
+TEMP_STDERR="${2:?Missing stderr path}"
 NODE_IMAGE="node:22-bookworm-slim@sha256:4b150b48b4116e2a22f2c39cc27025fbf4f153e2078fd3b14d159fdb5c7279da"
 MCP_IMAGE="ghcr.io/github/github-mcp-server@sha256:6aa543f565bc98d96106fdd80a0abdc0c7147c8ca7f4663a814ceecef1ccc6d3"
 
@@ -33,13 +36,10 @@ MODEL_SCRIPT="${RUNTIME}/isolated-model.cjs"
 GATEWAY_TOKEN="$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"
 cp "${ROOT}/scripts/isolated-github-mcp.cjs" "${MCP_SCRIPT}"
 cp "${ROOT}/scripts/isolated-model-proxy.cjs" "${MODEL_SCRIPT}"
-BASE_SHA="$(git -C "${GITHUB_WORKSPACE}" rev-parse HEAD)"
-TEMP_STDOUT="$(mktemp -p "${RUNTIME}" qwen-out.XXXXXXXXXX)"
-TEMP_STDERR="$(mktemp -p "${RUNTIME}" qwen-err.XXXXXXXXXX)"
-FAILED=false
 cleanup() {
   docker rm -f "${AGENT}" "${GATEWAY}" "${MODEL}" >/dev/null 2>&1 || true
   docker network rm "${PRIVATE_NETWORK}" "${UPSTREAM_NETWORK}" >/dev/null 2>&1 || true
+  rm -rf "${RUNTIME}"
 }
 trap cleanup EXIT
 
@@ -69,8 +69,8 @@ ENTRYPOINT ["node", "/qwen-sidecar/gateway.cjs"]
 DOCKERFILE
 
 docker create --name "${GATEWAY}" --network "${PRIVATE_NETWORK}" --network-alias gateway \
-  --env GITHUB_TOKEN="${GITHUB_TOKEN}" --env GITHUB_MCP_BIN=/server/github-mcp-server --env GATEWAY_TOKEN="${GATEWAY_TOKEN}" \
-  --env GITHUB_REPOSITORY --env REVIEW_ONLY --env ISSUE_NUMBER --env BASE_SHA="${BASE_SHA}" \
+  --env GITHUB_TOKEN="${ISOLATED_GITHUB_TOKEN}" --env GITHUB_MCP_BIN=/server/github-mcp-server --env GATEWAY_TOKEN="${GATEWAY_TOKEN}" \
+  --env GITHUB_REPOSITORY --env REVIEW_ONLY --env ISSUE_NUMBER="${ISOLATED_ISSUE_NUMBER}" --env BASE_SHA="${BASE_SHA}" \
   "qwen-action-mcp:${SUFFIX}" >/dev/null
 docker cp "${MCP_SCRIPT}" "${GATEWAY}:/qwen-sidecar/gateway.cjs"
 docker start "${GATEWAY}" >/dev/null
@@ -107,4 +107,4 @@ docker run --name "${AGENT}" --network "${PRIVATE_NETWORK}" \
   --env ACTIONS_ID_TOKEN_REQUEST_TOKEN= --env ACTIONS_RUNTIME_TOKEN= \
   "qwen-action-agent:${SUFFIX}" "${cli_entry}" --approval-mode default \
   --mcp-config "${MCP_CONFIG}" --prompt "${PROMPT}" --channel=CI --output-format json \
-  > "${TEMP_STDOUT}" 2> "${TEMP_STDERR}" || FAILED=true
+  > "${TEMP_STDOUT}" 2> "${TEMP_STDERR}"
