@@ -47,6 +47,7 @@ class OutputDelimiterTest(unittest.TestCase):
     def test_response_and_error_lines_can_equal_eof(self):
         self.assertIsNotNone(shutil.which("bash"))
         self.assertIsNotNone(shutil.which("jq"))
+        self.assertIsNotNone(shutil.which("envsubst"))
 
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -72,7 +73,7 @@ class OutputDelimiterTest(unittest.TestCase):
             for response, stderr, raw_stdout in (
                 ("A\nMORE\nB", "", None),
                 ("A\nEOF\nB", "", None),
-                ("A\nEOF\nEOF_\nB", "", None),
+                ("A\nEOF\nEOF_\nB\n\n", "", None),
                 ("A\r\nEOF\r\nB", "", None),
                 ("A", "warning without newline", None),
                 ("A", "note\nEOF\nother", None),
@@ -82,13 +83,17 @@ class OutputDelimiterTest(unittest.TestCase):
                 with self.subTest(response=response, stderr=stderr, raw_stdout=raw_stdout):
                     output = root / "github-output"
                     output.write_text("", encoding="utf-8")
-                    env = os.environ.copy()
-                    env.update(
-                        PATH=f"{binary}:{env['PATH']}",
+                    env = dict(
+                        PATH=f"{binary}:{os.environ['PATH']}",
+                        HOME=directory,
+                        TMPDIR=directory,
                         RUNNER_TEMP=directory,
                         GITHUB_OUTPUT=str(output),
                         QWEN_TEST_RESPONSE=response,
                         QWEN_TEST_STDERR=stderr,
+                        UNTRUSTED_INPUT="false",
+                        APPROVAL_MODE="default",
+                        EXTRA_ARGS="",
                         DEBUG="false",
                         PROMPT="test",
                     )

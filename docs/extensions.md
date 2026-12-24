@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - id: qwen
-        uses: QwenLM/qwen-code-action@v1
+        uses: QwenLM/qwen-code-action@4141e5cb1cfa2a41a05d908f0f702f6d836eda68
         with:
           openai_api_key: ${{ secrets.QWEN_API_KEY }}
           prompt: "/security:analyze"
